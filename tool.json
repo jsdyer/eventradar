@@ -30,7 +30,7 @@
   "hosting": "project",
   "access": "browser",
   "data_info": {
-    "mode": "live",
+    "mode": "mixed",
     "detail": "Has Things supplies city event listings across Canada. Toronto Public Library supplies a daily saved branch-program calendar. Langley links to venue calendars.",
     "cadence": "City feeds on demand. Toronto library snapshot checked daily.",
     "probes": [
