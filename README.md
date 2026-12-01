@@ -1,7 +1,7 @@
 # Event Radar
 
 <!-- coolcode:guide -->
-Choose a city to see the next two weeks of shows and community events. Filter by title, venue or date and add showtimes from several cities to one calendar. Download your plans before leaving the tab and check unlisted times or availability with the organizer.
+Choose a city to see the next two weeks of shows and community events, or open Toronto Public Library to find branch programs by activity, audience and language. Filter by title, venue or date and add showtimes from several cities to one calendar. Download your plans before leaving the tab and check unlisted times or availability with the organizer.
 <!-- /coolcode:guide -->
 
 [Browse upcoming events in Halifax](https://coolcode.ca/eventradar/?city=halifax).
@@ -9,6 +9,14 @@ Choose a city to see the next two weeks of shows and community events. Filter by
 Browse upcoming events in 37 Canadian cities across all ten provinces and three territories using [Has Things](https://hasthings.com/) city feeds. Choose a city grouped by province or territory, filter its showtimes, then add selections from several cities to one calendar. A URL such as [St. John’s](https://coolcode.ca/eventradar/?city=st-johns) opens its city directly. Langley has a venue-calendar directory. Listings can arrive with an unknown clock time, cancellation, postponement, or sellout. Verify details and availability with the organizer.
 
 Data: Has Things (hasthings.com), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The browser requests only the selected city's JSON feed. Feed timestamps, window length and truncation come from the response. The default feeds can end early when 1,000 showtimes are reached. Counts and available dates vary by city. [Feed limits and licence](https://halifax.hasthings.com/feeds). Feed listing metadata and any exported selection retain source attribution. Weather and artwork are omitted. Langley coverage consists of linked venue pages and calendar files you provide. No automated retrieval is performed from the linked venue calendars.
+
+## Toronto Public Library programs
+
+Open the [dated Toronto branch programs summary](https://coolcode.ca/eventradar/results/toronto-library-programs/) or [search it directly](https://coolcode.ca/eventradar/?city=toronto-library). This separate calendar downloads its data from CoolCode and exports organizer links, status and source attribution with selected showtimes. Search by program title, branch, audience, language or activity. The city calendars above continue to use Has Things independently.
+
+Toronto Public Library publishes its [branch program feed](https://open.toronto.ca/dataset/library-branch-programs-and-events-feed/) under the [Open Government Licence – Toronto](https://open.toronto.ca/open-data-license/). The daily collector keeps starts in the next 30 Toronto calendar dates. It groups repeated copies of an event ID, retains location labels and the most restrictive full/closed registration flags, and excludes rows with conflicting start dates. Midnight entries without a clear public clock time show “Time unlisted”. Session times use America/Toronto; check the individual library listing for changes or registration. A source modification date, when available, is distinct from the time CoolCode checked it.
+
+Run `python3 scripts/library_programs.py` followed by `python3 scripts/build.py` to refresh the checked-in data and generate the summary and sitemap. Edit `WINDOW` or the dataset resource in the collector to change the coverage. GitHub Actions runs `refresh.yml` daily at 12:32 UTC and supports manual dispatch. No API key is required. Failed fetches or an invalid payload stop the workflow before it publishes. The separate `schedule-guard.yml` maintains this schedule. The small [status file](https://coolcode.ca/eventradar/data/library-status.json) exposes the check time and distinct event count.
 
 ## Coverage
 

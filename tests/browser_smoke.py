@@ -2,7 +2,7 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import json, re, shutil, tempfile, threading
+import json, os, re, shutil, tempfile, threading
 from datetime import datetime, timedelta, timezone
 from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ def main():
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             with sync_playwright() as p:
-                browser=p.chromium.launch()
+                browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
                 page=browser.new_page(viewport={'width':1280,'height':900})
                 errors=[];failed=[]
                 page.on('pageerror',lambda error:errors.append(str(error)))
@@ -46,6 +46,21 @@ def main():
                 expect(page.locator('#events article')).to_have_count(1)
                 expect(page.locator('#plan-list li')).to_have_count(1)
                 expect(page.locator('#view-heading')).to_be_focused()
+                # Dated snapshot, searched and added to a plan in the ordinary city selector.
+                tomorrow=(datetime.now(timezone.utc)+timedelta(days=1)).date().isoformat()
+                library_event=dict(id='a'*24,day=tomorrow,title='Branch Chess',start=tomorrow+'T14:00:00-05:00',
+                    end=None,venues=['Runnymede'],audiences=['Adults'],languages=['English'],
+                    types=['Games'],status='active',full=True,registrationClosed=False)
+                page.route('**/data/toronto-library.json',lambda route:route.fulfill(json={
+                    'meta':{'checked_at':datetime.now(timezone.utc).isoformat(),'last':tomorrow,'count':1},'events':[library_event]}))
+                page.locator('#region').select_option('toronto-library')
+                page.locator('#event-query').fill('runnymede english')
+                expect(page.locator('#events article')).to_have_count(1)
+                expect(page.locator('#events')).to_contain_text('Registration full')
+                expect(page.locator('#events a').first).to_have_attribute('href','https://tpl.bibliocommons.com/events/'+'a'*24)
+                page.get_by_role('button',name='Add Branch Chess to plans',exact=True).click()
+                expect(page.locator('#plan-list li')).to_have_count(2)
+                assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
                 assert not errors,errors
                 assert not failed,failed
                 browser.close()

@@ -48,6 +48,7 @@ export const provinces = {
     ["sudbury", "Sudbury", "America/Toronto"],
     ["thunder-bay", "Thunder Bay", "America/Toronto"],
     ["toronto", "Toronto", "America/Toronto"],
+    ["toronto-library", "Toronto Public Library", "America/Toronto", false],
     ["windsor", "Windsor", "America/Toronto"],
   ],
   "Prince Edward Island": [
@@ -70,3 +71,6 @@ export const provinces = {
 export const regions = Object.fromEntries(Object.values(provinces).flat().map(([key, name, zone, live = true]) => [
   key, { name, zone, url: live ? `https://${key}.hasthings.com/feeds/events.json` : null },
 ]));
+
+regions['toronto-library'].url = './data/toronto-library.json';
+regions['toronto-library'].directory = 'https://tpl.bibliocommons.com/v2/events';

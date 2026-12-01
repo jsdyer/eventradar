@@ -7,6 +7,8 @@ import shutil
 import tarfile
 from urllib.request import Request, urlopen
 
+from library_pages import render_library
+
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = "2.2.1"
 EXPECTED = "yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg=="
@@ -28,3 +30,5 @@ with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as bundle:
         with bundle.extractfile(upstream) as contents:
             (vendor / local).write_bytes(contents.read())
 print(f"Built Event Radar with ical.js {VERSION}.")
+
+render_library(destination)

@@ -1,7 +1,7 @@
 {
   "id": "eventradar",
   "title": "Event Radar",
-  "description": "Find shows and community events in 37 Canadian cities and save outings from several cities to one calendar.",
+  "description": "Find shows and community events in 37 Canadian cities, search Toronto Public Library programs and save outings to a calendar.",
   "category": "media",
   "tags": [
     "halifax",
@@ -21,7 +21,8 @@
     "Iqaluit",
     "Whitehorse",
     "Yellowknife",
-    "calendar"
+    "calendar",
+    "library programs"
   ],
   "icon": "calendar-days",
   "url": "/eventradar/",
@@ -30,6 +31,32 @@
   "access": "browser",
   "data_info": {
     "mode": "live",
-    "detail": "Has Things supplies local showtimes across all ten provinces and three territories. Langley links to venue calendars."
-  }
+    "detail": "Has Things supplies city event listings across Canada. Toronto Public Library supplies a daily saved branch-program calendar. Langley links to venue calendars.",
+    "cadence": "City feeds on demand. Toronto library snapshot checked daily.",
+    "probes": [
+      {
+        "label": "Toronto library program snapshot",
+        "url": "https://coolcode.ca/eventradar/data/library-status.json",
+        "path": [
+          "checked_at"
+        ],
+        "count_at": {
+          "path": [
+            "count"
+          ],
+          "unit": "distinct library program listings"
+        }
+      }
+    ]
+  },
+  "result_directory": {
+    "path": "results/",
+    "title": "Canadian event calendar summaries"
+  },
+  "use_cases": [
+    {
+      "path": "results/toronto-library-programs/",
+      "title": "Toronto Public Library branch programs and events"
+    }
+  ]
 }

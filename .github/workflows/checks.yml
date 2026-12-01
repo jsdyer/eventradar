@@ -23,6 +23,7 @@ jobs:
           node-version: '24'
 
       - run: node --test tests/*.test.mjs
+      - run: python3 -m unittest discover -s tests
       - name: Build isolated browser test edition
         run: python3 scripts/build.py
       - name: Install browser test dependencies

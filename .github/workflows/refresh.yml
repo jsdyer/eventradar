@@ -1,0 +1,35 @@
+name: Refresh Toronto library program snapshot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '32 12 * * *'
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: toronto-library-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Refresh Toronto Public Library programs
+        run: |
+          python3 scripts/library_programs.py
+          python3 -m unittest discover -s tests
+          python3 scripts/build.py
+      - name: Save checked programs and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add web/data
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh Toronto library programs'
+          git push origin HEAD:main
+          gh workflow run pages.yml --ref main

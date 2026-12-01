@@ -27,7 +27,7 @@
         <label for="region">Choose a city or calendar</label>
         <select id="region"><option value="vancouver">Metro Vancouver</option></select>
       </div>
-    <a class="example-city" href="?city=halifax#workbench">Browse Halifax events</a>
+    <a class="example-city" href="?city=halifax#workbench">Browse Halifax events</a> · <a class="example-city" href="./results/toronto-library-programs/">Toronto Public Library programs</a>
   </div></section>
   <main class="site" id="workbench">
     <section class="panel filters-panel" aria-label="Filter events">
@@ -39,7 +39,7 @@
         <div><label for="category">Category</label><select id="category"><option value="">All categories</option></select></div>
       </div>
     </section>
-    <p id="feed-status" class="status" role="status">Opening the Metro Vancouver event feed…</p>
+    <p id="feed-status" class="status" role="status">Opening event listings…</p>
     <section id="events" class="event-stack" aria-label="Matching events"></section>
     <div id="paging" hidden><button type="button" class="secondary" id="more">Show more events</button></div>
     <section class="panel source" aria-labelledby="import-heading">
@@ -69,6 +69,7 @@
     <aside class="panel source" id="sources">
       <h2>Source and coverage</h2>
       <p>Data: <a href="https://hasthings.com/">Has Things (hasthings.com)</a>. Open the <a id="source-feed" href="https://vancouver.hasthings.com/feeds/events.json">Metro Vancouver listings feed</a>. Each feed supplies listing metadata under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Listings depend on participating local sources and can be sparse. Feeds can reach the 1,000-showtime limit before the end of their date window. All showtimes use the event city’s timezone. Feed requests go to Has Things. Search filters, imports and plans run on this device.</p>
+      <p>The <a href="./results/toronto-library-programs/">Toronto Public Library calendar</a> uses a daily snapshot of <a href="https://open.toronto.ca/dataset/library-branch-programs-and-events-feed/">Toronto Open Data’s branch programs</a>. It contains information licensed under the <a href="https://open.toronto.ca/open-data-license/">Open Government Licence – Toronto</a>. Listings are filtered on this device. Check the library for current registration and schedule changes.</p>
       <p>Atlantic coverage includes Halifax, Moncton, Fredericton, Charlottetown and St. John’s. Northern feeds cover Whitehorse, Yellowknife and Iqaluit.</p>
       <p>Langley has direct venue calendars and local imports. A source date without a clock time is marked “Time unlisted.” Check the organizer before travelling or buying tickets.</p>
     </aside>

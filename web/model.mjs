@@ -31,7 +31,25 @@ function safeLink(value) {
   }
 }
 
+export function normalizeLibrary(raw) {
+  if (!raw?.meta?.checked_at || !Array.isArray(raw.events) || raw.events.length !== raw.meta.count) throw new Error('Invalid library snapshot');
+  const zone = 'America/Toronto';
+  const events = raw.events.map(row => {
+    if (!/^[a-f0-9]{24}$/.test(row.id)) throw new Error('Invalid library event ID');
+    const state = ['active', 'upcoming'].includes(row.status) ? 'scheduled' : row.status;
+    return {
+      id: 'tpl:' + row.id, day: row.day, title: row.title, start: row.start ? Date.parse(row.start) : null,
+      end: row.end ? Date.parse(row.end) : null, allDay: false, venue: row.venues.join(' / ') || 'Location unlisted',
+      category: row.types[0] || 'Library program', place: 'Toronto', zone, status: state,
+      source: 'Toronto Public Library', url: 'https://tpl.bibliocommons.com/events/' + row.id,
+      tags: [...row.audiences, ...row.languages, ...row.types], registration: row.full ? 'Registration full' : row.registrationClosed ? 'Registration closed' : '',
+    };
+  });
+  return { events, stamp: Date.parse(raw.meta.checked_at), windowEnd: raw.meta.last, sourceModified: raw.meta.source_modified };
+}
+
 export function normalizeFeed(raw, key) {
+  if (key === 'toronto-library') return normalizeLibrary(raw);
   if (raw?.city?.slug !== key || raw.city.countryCode !== 'CA' || !Array.isArray(raw.items) || !regions[key]?.url) throw new Error('Unexpected source response');
   const { zone, name } = regions[key];
   const events = new Map();
@@ -230,6 +248,8 @@ export function calendarFile(events, now = Date.now()) {
     if (event.url) lines.push('URL:' + event.url);
     const notes = [];
     if (event.source === 'Has Things') notes.push(catalogueLicence);
+    if (event.source === 'Toronto Public Library') notes.push('Contains information licensed under the Open Government Licence – Toronto. Source: Toronto Public Library branch programs, https://open.toronto.ca/dataset/library-branch-programs-and-events-feed/.');
+    if (event.registration) notes.push(event.registration + '.');
     if (event.start === null && !event.allDay) notes.push('Time unlisted. Check the organizer.');
     if (event.status !== 'scheduled' && event.status !== 'confirmed') notes.push('Source status: ' + event.status + '.');
     if (notes.length) lines.push('DESCRIPTION:' + escapeICSText(notes.join('\n')));
