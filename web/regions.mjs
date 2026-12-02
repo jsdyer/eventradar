@@ -4,6 +4,7 @@ export const provinces = {
   "Alberta": [
     ["calgary", "Calgary", "America/Edmonton"],
     ["edmonton", "Edmonton", "America/Edmonton"],
+    ["edmonton-civic", "City of Edmonton calendar", "America/Edmonton", false],
     ["lethbridge", "Lethbridge", "America/Edmonton"],
     ["medicine-hat", "Medicine Hat", "America/Edmonton"],
     ["red-deer", "Red Deer", "America/Edmonton"],
@@ -65,6 +66,7 @@ export const provinces = {
   ],
   "Yukon": [
     ["whitehorse", "Whitehorse", "America/Whitehorse"],
+    ["whitehorse-civic", "City of Whitehorse calendar", "America/Whitehorse", false],
   ],
 };
 
@@ -74,3 +76,10 @@ export const regions = Object.fromEntries(Object.values(provinces).flat().map(([
 
 regions['toronto-library'].url = './data/toronto-library.json';
 regions['toronto-library'].directory = 'https://tpl.bibliocommons.com/v2/events';
+
+Object.assign(regions['whitehorse-civic'], {
+  url: './data/whitehorse-civic.json', directory: 'https://www.whitehorse.ca/events/month/', publisher: 'City of Whitehorse',
+});
+Object.assign(regions['edmonton-civic'], {
+  url: './data/edmonton-civic.json', directory: 'https://data.edmonton.ca/Events/Public-Events-Calendar-Listings/64u3-c7bh', publisher: 'City of Edmonton',
+});

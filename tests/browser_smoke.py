@@ -61,6 +61,20 @@ def main():
                 page.get_by_role('button',name='Add Branch Chess to plans',exact=True).click()
                 expect(page.locator('#plan-list li')).to_have_count(2)
                 assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+                # A saved range that began yesterday still appears today. Test the ordinary picker and exports.
+                yesterday=(datetime.now(timezone.utc)-timedelta(days=1)).date().isoformat()
+                municipal={'id':'fixture','day':yesterday,'lastDay':tomorrow,'title':'Shipyards lights','start':None,'end':None,
+                    'venue':'Shipyards Park','neighbourhood':'','category':'Special Events','url':'https://www.whitehorse.ca/event/lights/','status':'scheduled'}
+                page.route('**/data/whitehorse-civic.json',lambda route:route.fulfill(json={'meta':{'key':'whitehorse-civic','count':1,'checked_at':datetime.now(timezone.utc).isoformat(),'last':tomorrow},'events':[municipal]}))
+                page.locator('#region').select_option('whitehorse-civic')
+                page.locator('#when').select_option('1')
+                page.locator('#event-query').fill('shipyards')
+                expect(page.locator('#events article')).to_have_count(1)
+                expect(page.locator('#events')).to_contain_text('Check daily hours')
+                page.get_by_role('button',name='Add Shipyards lights to plans').click()
+                with page.expect_download():
+                    page.locator('#download').click()
+                assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
                 assert not errors,errors
                 assert not failed,failed
                 browser.close()

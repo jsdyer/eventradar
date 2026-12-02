@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 import json
 
+from municipal_pages import render as render_municipal
 from library_programs import BOOKING, CATALOGUE, LICENCE
 
 ROOT_URL = "https://coolcode.ca/eventradar/"
@@ -58,8 +59,10 @@ def render_library(folder):
 <section class="panel"><h2>Coverage and source</h2><p>The collector checked the library feed on {meta["checked_at"][:10]}. It counts each event ID once and retains every location label supplied for that ID. Events outside the published branch feed and programs starting outside this window are outside the count. {meta["ambiguous_rows"]} source rows had conflicting start dates in this window and were omitted.</p>
 <p><a href="{CATALOGUE}">Toronto Public Library branch programs and events feed</a>. Contains information licensed under the <a href="{LICENCE}">Open Government Licence – Toronto</a>.</p></section>'''
     page(folder, TORONTO, title, summary, body)
+    summaries=[(TORONTO,title,summary),*render_municipal(folder,page)]
+    links=''.join(f'<li><a href="{ROOT_URL}{path}">{escape(name)}</a> · {escape(description)}</li>' for path,name,description in summaries)
     page(folder, RESULTS, 'Canadian event calendars and saved results',
-         'Browse a dated Toronto Public Library program summary and open its underlying event search.',
-         f'<p><a href="{ROOT_URL}{TORONTO}">{title}</a> · {summary}</p><p><a href="/eventradar/">Choose a city or import a calendar in Event Radar</a>.</p>')
-    paths = [ROOT_URL, ROOT_URL + RESULTS, ROOT_URL + TORONTO]
+         'Find Toronto library programs and official event listings for Edmonton and Whitehorse.',
+         f'<ul>{links}</ul><p><a href="/eventradar/">Choose a city or import a calendar in Event Radar</a>.</p>')
+    paths=[ROOT_URL, ROOT_URL+RESULTS, *[ROOT_URL+entry[0] for entry in summaries]]
     (folder/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join(f'<url><loc>{url}</loc></url>' for url in paths) + '</urlset>\n')

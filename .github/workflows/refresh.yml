@@ -1,4 +1,4 @@
-name: Refresh Toronto library program snapshot
+name: Refresh public event calendars
 on:
   workflow_dispatch:
   schedule:
@@ -18,8 +18,21 @@ jobs:
         with:
           ref: main
       - name: Refresh Toronto Public Library programs
+        id: toronto
+        continue-on-error: true
+        run: python3 scripts/library_programs.py
+      - name: Refresh Whitehorse municipal calendar
+        id: whitehorse
+        continue-on-error: true
         run: |
-          python3 scripts/library_programs.py
+          python3 scripts/build.py --parser-only
+          python3 scripts/municipal_events.py --source whitehorse-civic
+      - name: Refresh Edmonton municipal calendar
+        id: edmonton
+        continue-on-error: true
+        run: python3 scripts/municipal_events.py --source edmonton-civic
+      - name: Validate saved calendars
+        run: |
           python3 -m unittest discover -s tests
           python3 scripts/build.py
       - name: Save checked programs and publish
@@ -30,6 +43,11 @@ jobs:
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Refresh Toronto library programs'
+          git commit -m 'Refresh municipal and Toronto library calendars'
           git push origin HEAD:main
           gh workflow run pages.yml --ref main
+      - name: Report a failed calendar refresh
+        if: steps.toronto.outcome == 'failure' || steps.whitehorse.outcome == 'failure' || steps.edmonton.outcome == 'failure'
+        run: |
+          echo 'A publisher refresh failed. Its previous edition and check date were retained.'
+          exit 1

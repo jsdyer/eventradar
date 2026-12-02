@@ -66,6 +66,7 @@ function formatTime(epoch, zone, withZone = false) {
 }
 
 function timeText(event) {
+  if (event.lastDay && event.lastDay > event.day) return 'Check daily hours';
   if (event.start == null) return event.allDay ? 'All day' : 'Time unlisted';
   return formatTime(event.start, event.zone, true);
 }
@@ -80,6 +81,7 @@ function eventCard(event) {
   const card = element('article', undefined, 'card');
   const whenBox = element('div', undefined, 'when-box');
   const time = element('time', readableDate.format(parseDay(event.day)));
+  if (event.lastDay && event.lastDay > event.day) time.textContent += ' – ' + readableDate.format(parseDay(event.lastDay));
   time.dateTime = event.start == null ? event.day : new Date(event.start).toISOString();
   whenBox.append(time, element('span', timeText(event), 'fine'));
 
@@ -144,9 +146,10 @@ function filterEvents(events) {
       dates.set(zone, { base, last: when.value === 'all' ? null : addDays(base, Number(when.value) - 1) });
     }
     const { base, last } = dates.get(zone);
-    const matchesDate = (region === 'imported' && when.value === 'all' || event.day >= base) && (!last || event.day <= last);
+    const matchesDate = (region === 'imported' && when.value === 'all' || (event.lastDay || event.day) >= base) && (!last || event.day <= last);
     const searchable = [event.title, event.venue, event.category, ...event.tags].join(' ').toLowerCase();
-    return matchesDate && (!selectedCategory || selectedCategory === event.category) && terms.every(term => searchable.includes(term));
+    const finished = regions[region]?.publisher && event.end != null && event.end <= now;
+    return matchesDate && !finished && (!selectedCategory || selectedCategory === event.category) && terms.every(term => searchable.includes(term));
   }).sort(compare);
 }
 
@@ -166,7 +169,8 @@ function render() {
   }
   const source = feeds.get(region);
   const library = region === 'toronto-library';
-  const directory = library ? regions[region].directory : regions[region]?.url ? new URL(regions[region].url).origin : null;
+  const municipal = regions[region]?.publisher;
+  const directory = regions[region]?.directory || (regions[region]?.url ? new URL(regions[region].url).origin : null);
   if (region !== 'imported' && !source?.data) {
     if (source?.error) setStatus('These listings are unavailable. Try again or open the publisher’s directory.', true, link('Open source directory ↗', directory));
     else setStatus('Opening the ' + regions[region].name + ' event feed…');
@@ -177,20 +181,20 @@ function render() {
   const matches = filterEvents(list);
   const noun = matches.length === 1 ? ' event' : ' events';
   let note = matches.length ? matches.length + noun + ' match.' : 'No events match these filters.';
-  if (source?.data && !list.length) note = library ? 'The saved window has no library program starts.' : 'The city feed currently lists no showtimes.';
+  if (source?.data && !list.length) note = municipal ? 'The city calendar has no listed events in the saved window.' : library ? 'The saved window has no library program starts.' : 'The city feed currently lists no showtimes.';
   if (region === 'imported' && !list.length) note = 'No local events loaded. Open a calendar file below.';
   if (source?.loading) note += ' Refreshing…';
   if (source?.error) note += ' Refresh failed; showing the previous feed.';
-  if (source?.data?.stamp) note += (library ? ' Library snapshot checked ' : ' Feed generated ') + new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short', timeZone: regions[region].zone }).format(source.data.stamp) + ' local time.';
+  if (source?.data?.stamp) note += (municipal ? ' City calendar checked ' : library ? ' Library snapshot checked ' : ' Feed generated ') + new Intl.DateTimeFormat('en-CA', { dateStyle: 'medium', timeStyle: 'short', timeZone: regions[region].zone }).format(source.data.stamp) + ' local time.';
   if (source?.data?.windowEnd) {
-    note += ' Includes programs starting through ' + source.data.windowEnd + '.';
+    note += (municipal ? ' Calendar window through ' : ' Includes programs starting through ') + source.data.windowEnd + '.';
     if (source.data.sourceModified) note += ' Publisher file dated ' + dayInZone(Date.parse(source.data.sourceModified), regions[region].zone) + '.';
-    if (Date.now() - source.data.stamp > 2 * 86400000) note += ' This snapshot is over two days old. Confirm schedules with the library.';
-    note += ' Check availability and venue changes on the individual library listing.';
+    if (Date.now() - source.data.stamp > 2 * 86400000) note += ' This snapshot is over two days old.';
+    note += municipal ? ' Check hours and availability with the organizer.' : ' Check availability and venue changes on the individual library listing.';
   }
   if (source?.data?.windowDays) note += ' Source window: ' + source.data.windowDays + ' days.';
   if (source?.data?.truncated) note += ' The source capped this feed. Later events may be missing.';
-  setStatus(note, Boolean(source?.error), source?.data ? link(library ? 'Check Toronto Public Library ↗' : 'Check the city directory ↗', directory) : null);
+  setStatus(note, Boolean(source?.error), source?.data ? link(municipal ? 'Check the municipal calendar ↗' : library ? 'Check Toronto Public Library ↗' : 'Check the city directory ↗', directory) : null);
   results.append(...matches.slice(0, pageLimit).map(eventCard));
   get('paging').hidden = pageLimit >= matches.length;
 }
@@ -226,15 +230,15 @@ function switchRegion(key) {
   pageLimit = 25;
   cityPicker.value = key;
   const url = new URL(location.href);
-  if (key !== 'toronto-library') url.searchParams.delete('q');
+  if (key !== 'toronto-library' && !regions[key]?.publisher) url.searchParams.delete('q');
   if (key === 'vancouver' || key === 'imported') url.searchParams.delete('city');
   else url.searchParams.set('city', key);
   if (url.href !== location.href) history.replaceState(null, '', url);
   const source = get('source-feed');
-  source.href = regions[key]?.url || 'https://hasthings.com/';
+  source.href = regions[key]?.directory || regions[key]?.url || 'https://hasthings.com/';
   source.textContent = regions[key]?.url ? regions[key].name + ' listings feed' : 'Canadian city directory';
   refresh.hidden = !regions[key]?.url;
-  refresh.textContent = key === 'toronto-library' ? 'Reload library snapshot' : 'Refresh live listings';
+  refresh.textContent = regions[key]?.publisher ? 'Reload city snapshot' : key === 'toronto-library' ? 'Reload library snapshot' : 'Refresh live listings';
   get('view-heading').textContent = key === 'imported' ? 'My imported calendars' : regions[key].name + ' events';
   const supportFilters = key !== 'langley';
   for (const control of [query, when, category]) control.disabled = !supportFilters;
@@ -346,7 +350,9 @@ const initial = new URLSearchParams(location.search).get('city');
 const initialCity = Object.hasOwn(regions, initial) ? initial : 'vancouver';
 get('zone').value = regions[initialCity].zone;
 switchRegion(initialCity);
-if (initialCity === 'toronto-library') {
-  query.value = (new URLSearchParams(location.search).get('q') || '').slice(0, 160);
+if (initialCity === 'toronto-library' || regions[initialCity]?.publisher) {
+  const initialParams = new URLSearchParams(location.search);
+  query.value = (initialParams.get('q') || '').slice(0, 160);
+  if (regions[initialCity]?.publisher && initialParams.get('when') === 'all') when.value = 'all';
   render();
 }

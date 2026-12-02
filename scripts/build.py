@@ -5,6 +5,7 @@ import io
 from pathlib import Path
 import shutil
 import tarfile
+import sys
 from urllib.request import Request, urlopen
 
 from library_pages import render_library
@@ -20,15 +21,18 @@ if len(archive) > 5_000_000 or base64.b64encode(hashlib.sha512(archive).digest()
     raise RuntimeError("ical.js package failed the pinned integrity check")
 
 destination = ROOT / "dist"
-if destination.exists():
-    shutil.rmtree(destination)
-shutil.copytree(ROOT / "web", destination)
+parser_only = sys.argv[1:] == ["--parser-only"]
+if not parser_only:
+    if destination.exists():
+        shutil.rmtree(destination)
+    shutil.copytree(ROOT / "web", destination)
 vendor = destination / "vendor"
-vendor.mkdir()
+vendor.mkdir(parents=True, exist_ok=True)
 with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as bundle:
     for upstream, local in (("package/dist/ical.min.js", "ical.mjs"), ("package/LICENSE", "ICAL-LICENSE")):
         with bundle.extractfile(upstream) as contents:
             (vendor / local).write_bytes(contents.read())
 print(f"Built Event Radar with ical.js {VERSION}.")
 
-render_library(destination)
+if not parser_only:
+    render_library(destination)

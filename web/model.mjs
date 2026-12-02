@@ -50,6 +50,21 @@ export function normalizeLibrary(raw) {
 
 export function normalizeFeed(raw, key) {
   if (key === 'toronto-library') return normalizeLibrary(raw);
+  if (regions[key]?.publisher) {
+    if (raw?.meta?.key !== key || !Number.isFinite(Date.parse(raw.meta.checked_at)) || !Array.isArray(raw.events) || raw.events.length !== raw.meta.count) {
+      throw new Error('Invalid municipal snapshot');
+    }
+    const city = regions[key];
+    const events = raw.events.map(row => ({
+      id: key + ':' + row.id, title: row.title, day: row.day, lastDay: row.lastDay,
+      start: row.start ? Date.parse(row.start) : null, end: row.end ? Date.parse(row.end) : null,
+      endDay: row.lastDay > row.day ? addDays(row.lastDay, 1) : null, allDay: false,
+      venue: row.venue || 'Venue unlisted', category: row.category, place: row.neighbourhood || '',
+      zone: city.zone, status: row.status, source: city.publisher, url: safeLink(row.url), tickets: safeLink(row.organizer),
+      tags: [row.neighbourhood || ''], attribution: city.publisher + ' municipal calendar: ' + city.directory,
+    }));
+    return { events, stamp: Date.parse(raw.meta.checked_at), windowEnd: raw.meta.last };
+  }
   if (raw?.city?.slug !== key || raw.city.countryCode !== 'CA' || !Array.isArray(raw.items) || !regions[key]?.url) throw new Error('Unexpected source response');
   const { zone, name } = regions[key];
   const events = new Map();
@@ -247,6 +262,8 @@ export function calendarFile(events, now = Date.now()) {
     if (event.venue) lines.push('LOCATION:' + escapeICSText(event.venue));
     if (event.url) lines.push('URL:' + event.url);
     const notes = [];
+    if (event.attribution) notes.push(event.attribution);
+    if (event.lastDay && event.lastDay > event.day) notes.push('Published date range. Check individual opening hours with the organizer.');
     if (event.source === 'Has Things') notes.push(catalogueLicence);
     if (event.source === 'Toronto Public Library') notes.push('Contains information licensed under the Open Government Licence – Toronto. Source: Toronto Public Library branch programs, https://open.toronto.ca/dataset/library-branch-programs-and-events-feed/.');
     if (event.registration) notes.push(event.registration + '.');

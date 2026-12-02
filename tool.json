@@ -1,7 +1,7 @@
 {
   "id": "eventradar",
   "title": "Event Radar",
-  "description": "Find shows and community events in 37 Canadian cities, search Toronto Public Library programs and save outings to a calendar.",
+  "description": "Find events in 37 Canadian cities, browse Whitehorse and Edmonton city calendars, search Toronto library programs and save outings.",
   "category": "media",
   "tags": [
     "halifax",
@@ -22,7 +22,10 @@
     "Whitehorse",
     "Yellowknife",
     "calendar",
-    "library programs"
+    "library programs",
+    "municipal calendars",
+    "Edmonton",
+    "Yukon"
   ],
   "icon": "calendar-days",
   "url": "/eventradar/",
@@ -31,8 +34,8 @@
   "access": "browser",
   "data_info": {
     "mode": "mixed",
-    "detail": "Has Things supplies city event listings across Canada. Toronto Public Library supplies a daily saved branch-program calendar. Langley links to venue calendars.",
-    "cadence": "City feeds on demand. Toronto library snapshot checked daily.",
+    "detail": "Has Things supplies 37 city feeds. The City of Whitehorse, the City of Edmonton and Toronto Public Library supply dated municipal and library listings. Langley links to venues.",
+    "cadence": "City feeds on demand. Municipal and Toronto library snapshots checked daily.",
     "probes": [
       {
         "label": "Toronto library program snapshot",
@@ -46,6 +49,40 @@
           ],
           "unit": "distinct library program listings"
         }
+      },
+      {
+        "label": "Whitehorse municipal calendar",
+        "url": "https://coolcode.ca/eventradar/data/municipal-status.json",
+        "path": [
+          "sources",
+          "whitehorse-civic",
+          "checked_at"
+        ],
+        "count_at": {
+          "path": [
+            "sources",
+            "whitehorse-civic",
+            "count"
+          ],
+          "unit": "municipal calendar entries"
+        }
+      },
+      {
+        "label": "Edmonton municipal calendar",
+        "url": "https://coolcode.ca/eventradar/data/municipal-status.json",
+        "path": [
+          "sources",
+          "edmonton-civic",
+          "checked_at"
+        ],
+        "count_at": {
+          "path": [
+            "sources",
+            "edmonton-civic",
+            "count"
+          ],
+          "unit": "municipal calendar entries"
+        }
       }
     ]
   },
@@ -57,6 +94,14 @@
     {
       "path": "results/toronto-library-programs/",
       "title": "Toronto Public Library branch programs and events"
+    },
+    {
+      "path": "results/whitehorse-municipal-events/",
+      "title": "Whitehorse municipal events calendar"
+    },
+    {
+      "path": "results/edmonton-municipal-events/",
+      "title": "Edmonton municipal events calendar"
     }
   ]
 }
