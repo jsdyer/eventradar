@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tarfile
 import sys
+import subprocess
 from urllib.request import Request, urlopen
 
 from library_pages import render_library
@@ -35,4 +36,13 @@ with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as bundle:
 print(f"Built Event Radar with ical.js {VERSION}.")
 
 if not parser_only:
+    # Use the same registry as the app. The homepage reads data, never app code.
+    registry = subprocess.check_output(["node", "--input-type=module", "-e", """
+        import { provinces, regions } from './web/regions.mjs';
+        const entries = Object.entries(provinces).map(([province, rows]) => [
+          province, rows.map(([key, name]) => [key, name + (regions[key].url ? '' : ' · venue calendars')])
+        ]);
+        console.log(JSON.stringify(Object.fromEntries(entries)));
+    """], cwd=ROOT)
+    (destination / "regions.json").write_bytes(registry)
     render_library(destination)

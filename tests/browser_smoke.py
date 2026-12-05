@@ -3,6 +3,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json, os, re, shutil, tempfile, threading
+from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parents[1]
@@ -28,7 +29,7 @@ def main():
                 page.route(re.compile(r'https://[^/]+\.hasthings\.com/feeds/events\.json.*'),lambda route:route.fulfill(json={**feed,'city':{'slug':route.request.url.split('//')[1].split('.')[0],'countryCode':'CA'}}))
                 response=page.goto(f'http://127.0.0.1:{server.server_port}/{SLUG}/')
                 assert response.ok
-                expect(page.get_by_role('heading',level=1)).to_have_text('Find Canadian Events by City')
+                expect(page.get_by_role('heading',level=1)).to_have_text('Canadian events by city')
                 page.locator('#when').select_option('all')
                 expect(page.locator('#events article')).to_have_count(1)
                 page.get_by_role('button',name='Add Test event to plans',exact=True).click()
@@ -62,7 +63,9 @@ def main():
                 expect(page.locator('#plan-list li')).to_have_count(2)
                 assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
                 # A saved range that began yesterday still appears today. Test the ordinary picker and exports.
-                yesterday=(datetime.now(timezone.utc)-timedelta(days=1)).date().isoformat()
+                local_day=datetime.now(ZoneInfo('America/Whitehorse')).date()
+                yesterday=(local_day-timedelta(days=1)).isoformat()
+                tomorrow=(local_day+timedelta(days=1)).isoformat()
                 municipal={'id':'fixture','day':yesterday,'lastDay':tomorrow,'title':'Shipyards lights','start':None,'end':None,
                     'venue':'Shipyards Park','neighbourhood':'','category':'Special Events','url':'https://www.whitehorse.ca/event/lights/','status':'scheduled'}
                 page.route('**/data/whitehorse-civic.json',lambda route:route.fulfill(json={'meta':{'key':'whitehorse-civic','count':1,'checked_at':datetime.now(timezone.utc).isoformat(),'last':tomorrow},'events':[municipal]}))
@@ -75,6 +78,23 @@ def main():
                 with page.expect_download():
                     page.locator('#download').click()
                 assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+                expect(page.locator('#days button')).to_have_count(7)
+                # The fixture began yesterday and continues through tomorrow.
+                assert page.locator('#days strong').all_inner_texts()[:3] == ['1','1','0']
+                page.locator('#days button').nth(2).press('Enter')
+                expect(page.locator('#events article')).to_have_count(0)
+                expect(page.locator('#days button').nth(2)).to_have_attribute('aria-pressed','true')
+                page.locator('#clear-day').click()
+                expect(page.locator('#when')).to_have_value('1')
+                expect(page.locator('#events article')).to_have_count(1)
+                registry=page.request.get(f'http://127.0.0.1:{server.server_port}/{SLUG}/regions.json').json()
+                keys=[key for rows in registry.values() for key,label in rows]
+                assert keys==page.locator('#region optgroup option').evaluate_all('els => els.map(e => e.value)')
+                page.goto(f'http://127.0.0.1:{server.server_port}/{SLUG}/?city=langley#workbench')
+                expect(page.locator('#region')).to_have_value('langley')
+                expect(page.locator('#filters')).to_be_hidden()
+                expect(page.locator('#week')).to_be_hidden()
+                expect(page.locator('#events a[href="https://www.tol.ca/arts-culture/events"]')).to_be_visible()
                 assert not errors,errors
                 assert not failed,failed
                 browser.close()

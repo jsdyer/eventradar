@@ -16,6 +16,8 @@ const imports = new Map();
 const feeds = new Map();
 let region = 'vancouver';
 let pageLimit = 25;
+let selectedDay = '';
+let previousRange = '14';
 
 function element(tag, text, cls) {
   const node = document.createElement(tag);
@@ -133,7 +135,7 @@ function renderPlan() {
   }));
 }
 
-function filterEvents(events) {
+function filterEvents(events, allDates = false) {
   const regionZone = regions[region]?.zone;
   const terms = query.value.toLowerCase().trim().split(/\s+/);
   const selectedCategory = category.value;
@@ -143,7 +145,7 @@ function filterEvents(events) {
     const zone = regionZone || event.zone;
     if (!dates.has(zone)) {
       const base = dayInZone(now, zone);
-      dates.set(zone, { base, last: when.value === 'all' ? null : addDays(base, Number(when.value) - 1) });
+      dates.set(zone, { base, last: allDates || when.value === 'all' ? null : addDays(base, Number(when.value) - 1) });
     }
     const { base, last } = dates.get(zone);
     const matchesDate = (region === 'imported' && when.value === 'all' || (event.lastDay || event.day) >= base) && (!last || event.day <= last);
@@ -160,11 +162,65 @@ function updateCategories(events) {
   if (unique.includes(selected)) category.value = selected;
 }
 
+function covers(event, day) {
+  return event.day <= day && day <= (event.lastDay || event.day);
+}
+
+function drawWeek(events) {
+  const today = dayInZone(Date.now(), regions[region].zone);
+  const days = Array.from({length:7}, (_, offset) => addDays(today, offset));
+  const counts = days.map(day => events.filter(event => covers(event, day)).length);
+  const peak = Math.max(1, ...counts);
+  const holder = get('days');
+  get('week-title').textContent = regions[region].name + ' · next seven days';
+  get('week-data').href = regions[region].url;
+  get('week').hidden = false;
+  get('clear-day').hidden = !selectedDay;
+  holder.replaceChildren(...days.map((day, i) => {
+    const control = button('', () => {
+      if (!selectedDay) previousRange = when.value;
+      selectedDay = selectedDay === day ? '' : day;
+      pageLimit = 25;
+      render();
+      holder.children[i].focus({preventScroll:true});
+    }, 'day');
+    const date = new Date(parseDay(day));
+    const label = readableDate.format(date);
+    control.setAttribute('aria-label', label + ' · ' + counts[i] + ' listings');
+    control.setAttribute('aria-pressed', String(selectedDay === day));
+    const chart = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chart.setAttribute('viewBox','0 0 40 42');
+    chart.setAttribute('aria-hidden','true');
+    const bar = document.createElementNS(chart.namespaceURI, 'rect');
+    const height = counts[i] ? Math.max(1, Math.round(40 * counts[i] / peak)) : 0;
+    for (const [name,value] of Object.entries({x:6,y:41-height,width:28,height,rx:2})) bar.setAttribute(name,value);
+    chart.append(bar);
+    control.append(element('strong',counts[i]), chart,
+      element('span', i ? date.toLocaleDateString('en-CA',{weekday:'short',timeZone:'UTC'}) : 'Today'),
+      element('span',date.toLocaleDateString('en-CA',{month:'short',day:'numeric',timeZone:'UTC'})));
+    return control;
+  }));
+}
+
+get('clear-day').addEventListener('click', () => {
+  selectedDay = '';
+  pageLimit = 25;
+  render();
+  get('days').firstElementChild?.focus();
+});
+
 function render() {
   results.replaceChildren();
   get('paging').hidden = true;
+  get('week').hidden = true;
   if (region === 'langley') {
-    setStatus('Open a Langley venue calendar or import an .ics file to plan your visit.', false, link('Langley calendars ↓', '#calendars'));
+    setStatus('Langley has separate calendars. Open one below or import a calendar file to plan your visit.');
+    const choices = element('div', undefined, 'panel venue-links');
+    for (const item of get('langley-venues').querySelectorAll('a')) choices.append(item.cloneNode(true));
+    const nearby = link('Browse Metro Vancouver events', '?city=vancouver#workbench');
+    nearby.addEventListener('click', event => openCity(event, 'vancouver'));
+    choices.append(nearby);
+    results.append(choices);
     return;
   }
   const source = feeds.get(region);
@@ -178,9 +234,21 @@ function render() {
   }
   const list = region === 'imported' ? [...imports.values()] : source.data.events;
   updateCategories(list);
-  const matches = filterEvents(list);
+  const local = region === 'imported' ? [] : filterEvents(list, true);
+  if (region !== 'imported') drawWeek(local);
+  const option = when.querySelector('[value="day"]');
+  if (selectedDay) {
+    if (!option) when.add(new Option('', 'day'));
+    when.querySelector('[value="day"]').textContent = readableDate.format(parseDay(selectedDay));
+    when.value = 'day';
+  } else if (option) {
+    if (when.value === 'day') when.value = previousRange;
+    option.remove();
+  }
+  const matches = selectedDay ? local.filter(event => covers(event, selectedDay)) : filterEvents(list);
   const noun = matches.length === 1 ? ' event' : ' events';
   let note = matches.length ? matches.length + noun + ' match.' : 'No events match these filters.';
+  if (selectedDay) note = readableDate.format(parseDay(selectedDay)) + ' · ' + note;
   if (source?.data && !list.length) note = municipal ? 'The city calendar has no listed events in the saved window.' : library ? 'The saved window has no library program starts.' : 'The city feed currently lists no showtimes.';
   if (region === 'imported' && !list.length) note = 'No local events loaded. Open a calendar file below.';
   if (source?.loading) note += ' Refreshing…';
@@ -224,6 +292,9 @@ async function loadFeed(key, force = false) {
 function switchRegion(key) {
   if (key !== 'imported' && !Object.hasOwn(regions, key)) return;
   region = key;
+  selectedDay = '';
+  when.querySelector('[value="day"]')?.remove();
+  get('filters').hidden = key === 'langley';
   query.value = '';
   category.value = '';
   when.value = key === 'imported' ? 'all' : '14';
@@ -237,6 +308,10 @@ function switchRegion(key) {
   const source = get('source-feed');
   source.href = regions[key]?.directory || regions[key]?.url || 'https://hasthings.com/';
   source.textContent = regions[key]?.url ? regions[key].name + ' listings feed' : 'Canadian city directory';
+  if (key === 'langley') {
+    source.href = '#langley-venues';
+    source.textContent = 'Langley venue calendars';
+  }
   refresh.hidden = !regions[key]?.url;
   refresh.textContent = regions[key]?.publisher ? 'Reload city snapshot' : key === 'toronto-library' ? 'Reload library snapshot' : 'Refresh live listings';
   get('view-heading').textContent = key === 'imported' ? 'My imported calendars' : regions[key].name + ' events';
@@ -321,20 +396,25 @@ cityPicker.addEventListener('change', () => {
   if (city) get('zone').value = city.zone;
   switchRegion(cityPicker.value);
 });
-for (const control of [query, category, when]) control.addEventListener('input', () => { pageLimit = 25; render(); });
+for (const control of [query, category, when]) control.addEventListener('input', () => {
+  if (control === when) selectedDay = '';
+  pageLimit = 25;
+  render();
+});
 get('more').addEventListener('click', () => {
   const previous = pageLimit;
   pageLimit += 25;
   render();
   results.children[previous]?.querySelector('button')?.focus();
 });
-document.querySelector('.example-city').addEventListener('click', event => {
+function openCity(event, key) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  cityPicker.value = 'halifax';
+  cityPicker.value = key;
   cityPicker.dispatchEvent(new Event('change'));
   get('view-heading').focus();
-});
+}
+document.querySelector('.example-city').addEventListener('click', event => openCity(event, 'halifax'));
 refresh.addEventListener('click', () => loadFeed(region, true));
 get('download').addEventListener('click', downloadPlans);
 get('ical').addEventListener('change', event => openCalendars(event.target.files));

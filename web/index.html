@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#17201c">
+  <meta name="theme-color" content="#291748">
   <meta name="description" content="Find upcoming events in 37 Canadian cities, from Victoria to St. John’s. Search municipal events in Whitehorse and Edmonton, library programs in Toronto, and other local shows.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.hasthings.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Canadian events by city, date and venue | Event Radar</title>
@@ -13,33 +13,46 @@
   <meta property="og:url" content="https://coolcode.ca/eventradar/">
   <meta property="og:type" content="website">
   <script defer src="/assets/tool-metrics.js" referrerpolicy="no-referrer"></script>
-  <link rel="stylesheet" href="./style.css?v=city-picker">
-  <script type="module" src="./app.mjs?v=city-picker"></script>
+  <link rel="stylesheet" href="./style.css?v=week-view">
+  <script type="module" src="./app.mjs?v=week-view"></script>
 </head>
-<body>
+<body itemscope itemtype="https://schema.org/WebApplication">
+  <meta itemprop="name" content="Event Radar">
+  <meta itemprop="applicationCategory" content="LifestyleApplication">
+  <meta itemprop="operatingSystem" content="Any">
+  <meta itemprop="isAccessibleForFree" content="true">
+  <meta itemprop="inLanguage" content="en-CA">
+  <link itemprop="url" href="https://coolcode.ca/eventradar/">
   <a class="skip" href="#workbench">Skip to event discovery</a>
   <header class="masthead"><div class="site"><a class="brand" href="https://coolcode.ca/"><span aria-hidden="true">&gt;_</span>CoolCode.ca</a><nav aria-label="Help"><a href="#calendars">Venue calendars</a></nav></div></header>
   <section class="hero"><div class="site">
-    <p class="eyebrow">Event Radar</p>
-    <h1>Find Canadian Events by City</h1>
-    <p>Explore shows and community events in 37 Canadian cities. Choose a city for the next two weeks of listings, then save an outing to your calendar.</p>
+    <p class="eyebrow"><span class="ticket" aria-hidden="true">★</span> Event Radar</p>
+    <h1>Canadian events by city</h1>
+    <p itemprop="description">Find shows, festivals and community events in 37 Canadian cities. Pick a day on the chart, check the venue and save an outing to your calendar.</p>
+    <nav class="shortcuts" aria-label="Featured calendars"><a class="example-city" href="?city=halifax#workbench">Browse Halifax events</a> · <a class="example-city" href="./results/toronto-library-programs/">Toronto Public Library programs</a> · <a href="./results/whitehorse-municipal-events/">Whitehorse city calendar</a> · <a href="./results/edmonton-municipal-events/">Edmonton city calendar</a></nav>
+  </div></section>
+  <main class="site" id="workbench">
+    <section class="panel filters-panel" aria-label="Filter events">
       <div class="region-picker">
         <label for="region">Choose a city or calendar</label>
         <select id="region"><option value="vancouver">Metro Vancouver</option></select>
       </div>
-    <a class="example-city" href="?city=halifax#workbench">Browse Halifax events</a> · <a class="example-city" href="./results/toronto-library-programs/">Toronto Public Library programs</a> · <a href="./results/whitehorse-municipal-events/">Whitehorse city calendar</a> · <a href="./results/edmonton-municipal-events/">Edmonton city calendar</a>
-  </div></section>
-  <main class="site" id="workbench">
-    <section class="panel filters-panel" aria-label="Filter events">
       <div class="results-head"><h2 id="view-heading" tabindex="-1">Explore events</h2><button type="button" class="secondary" id="refresh">Refresh live listings</button></div>
 
-      <div class="control-grid">
+      <div class="control-grid" id="filters">
         <div><label for="event-query">Title, venue or tag</label><input type="search" id="event-query" placeholder="Try theatre, Linux or library"></div>
         <div><label for="when">When</label><select id="when"><option value="14">Next 14 days</option><option value="1">Today</option><option value="7">Next 7 days</option><option value="30">Next 30 days</option><option value="all">All available dates</option></select></div>
         <div><label for="category">Category</label><select id="category"><option value="">All categories</option></select></div>
       </div>
     </section>
     <p id="feed-status" class="status" role="status">Opening event listings…</p>
+    <section id="week" class="panel" aria-labelledby="week-title" hidden>
+      <div class="results-head"><h2 id="week-title">The next seven days</h2>
+        <button type="button" id="clear-day" class="secondary" hidden>Clear day</button>
+      </div>
+      <p class="fine" id="week-note">Pick a day to see matching listings. Counts use local dates, your search and category. Multi-day events count on each listed day. <a id="week-data">Source listings (JSON)</a>.</p>
+      <div id="days" role="group" aria-label="Listings by local date" aria-describedby="week-note"></div>
+    </section>
     <section id="events" class="event-stack" aria-label="Matching events"></section>
     <div id="paging" hidden><button type="button" class="secondary" id="more">Show more events</button></div>
     <section class="panel source" aria-labelledby="import-heading">
@@ -62,12 +75,13 @@
       <p class="fine">Check these source calendars for changes, pricing, ticket availability and shows beyond the live feed.</p>
       <div class="directory">
         <div><h3>Metro Vancouver</h3><ul><li><a href="https://artsclub.com/shows/">Arts Club Theatre Company ↗</a></li><li><a href="https://tickets.artsclub.com/calendar/">Arts Club showtime calendar ↗</a></li><li><a href="https://vanlug.ca/events/">Vancouver Linux Users Group ↗</a></li></ul></div>
-        <div><h3>Langley</h3><ul><li><a href="https://www.tol.ca/en/events-and-programs.aspx">Township events and programs ↗</a></li><li><a href="https://www.langleycity.ca/community-culture/events">City of Langley events ↗</a></li><li><a href="https://www.fvrl.bc.ca/events">Fraser Valley Regional Library ↗</a></li></ul></div>
+        <div id="langley-venues"><h3>Langley</h3><ul><li><a href="https://www.tol.ca/arts-culture/events">Township of Langley events ↗</a></li><li><a href="https://www.langleycity.ca/community-culture/events">City of Langley events ↗</a></li><li><a href="https://www.fvrl.bc.ca/events">Fraser Valley Regional Library ↗</a></li></ul></div>
         <div><h3>Halifax</h3><ul><li><a href="https://halifax.bibliocommons.com/v2/events">Halifax Public Libraries ↗</a></li><li><a href="https://halifax.hasthings.com/venues">Halifax venues ↗</a></li></ul></div>
       </div>
     </section>
     <aside class="panel source" id="sources">
       <h2>Source and coverage</h2>
+      <p><a href="./results/">Browse dated Canadian calendar summaries</a> for source counts and examples.</p>
       <p>Selected source: <a id="source-feed" href="https://vancouver.hasthings.com/feeds/events.json">Metro Vancouver listings feed</a>.</p>
       <p>Whitehorse and Edmonton each have a separate municipal calendar. The next 60 local dates are checked daily and searched on this device. Open the city or organizer listing for current access, hours and pricing.</p>
       <p>The 37 city feeds are supplied by <a href="https://hasthings.com/">Has Things (hasthings.com)</a> under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. Listings depend on participating local sources and can be sparse. Feeds can reach the 1,000-showtime limit before the end of their date window. All showtimes use the event city’s timezone. Feed requests go to Has Things. Search filters, imports and plans run on this device.</p>
