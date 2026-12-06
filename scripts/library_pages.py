@@ -21,7 +21,8 @@ def page(folder, path, title, description, body):
     dest.write_text(f'''<!doctype html><html lang="en-CA"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)} | Event Radar</title>
 <meta name="description" content="{escape(description, quote=True)}"><link rel="canonical" href="{canonical}">
-<link rel="stylesheet" href="/eventradar/style.css"></head><body>
+<link rel="stylesheet" href="/eventradar/style.css">
+<script defer src="/assets/tool-finder.js" referrerpolicy="no-referrer"></script></head><body>
 <a class="skip" href="#main">Skip to results</a><header class="masthead"><div class="site"><a class="brand" href="/eventradar/">Event Radar</a><a href="/">CoolCode.ca</a></div></header>
 <main id="main" class="site"><h1>{escape(title)}</h1>{body}</main></body></html>''', encoding="utf-8")
 
