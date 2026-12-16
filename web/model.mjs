@@ -135,7 +135,7 @@ function validZone(value, fallback) {
   }
 }
 
-function eventRow(item, startTime, endTime, fallback, seriesId) {
+function eventRow(item, startTime, endTime, fallback, seriesKey) {
   if (!startTime || startTime.year < 1900 || startTime.year > 2200) return null;
   const declared = item.component.getFirstProperty('dtstart')?.getParameter('tzid');
   const zone = validZone(declared, fallback);
@@ -146,7 +146,7 @@ function eventRow(item, startTime, endTime, fallback, seriesId) {
   const endDay = startTime.isDate && endTime?.isDate && civil(endTime) > day ? civil(endTime) : null;
   const url = safeLink(item.component.getFirstPropertyValue('url'));
   return {
-    id: 'import:' + seriesId + ':' + (Number.isFinite(start) ? start : day),
+    id: seriesKey + ':' + (Number.isFinite(start) ? start : day),
     day, start: Number.isFinite(start) ? start : null, end: Number.isFinite(end) && end > start ? end : null,
     endDay, allDay: startTime.isDate, title: String(item.summary || 'Untitled event').slice(0, 260),
     venue: String(item.location || '').slice(0, 180), category: 'imported', place: '', zone,
@@ -155,22 +155,35 @@ function eventRow(item, startTime, endTime, fallback, seriesId) {
   };
 }
 
-export function importCalendar(text, ICAL, zone, now = Date.now()) {
+function suppliedUid(component) {
+  const uid = component.getFirstPropertyValue('uid');
+  return typeof uid === 'string' && uid.trim() ? uid : null;
+}
+
+export async function importCalendar(text, ICAL, zone, now = Date.now()) {
   const calendar = new ICAL.Component(ICAL.parse(text));
   if (calendar.name !== 'vcalendar') throw new Error('That file does not contain an iCalendar calendar.');
-  ICAL.TimezoneService.reset();
-  for (const tz of calendar.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(tz);
   const events = calendar.getAllSubcomponents('vevent');
   if (!events.length) throw new Error('That calendar contains no VEVENT entries.');
   if (events.length > 5000) throw new Error('That calendar has too many events. Export a smaller calendar and try again.');
 
+  // A component index identifies a row only within an unchanged calendar.
+  // Hash locally so re-opening it is idempotent, even under another filename.
+  const missingUid = events.filter(event => !suppliedUid(event)).length;
+  let fileKey;
+  if (missingUid) {
+    const digest = await crypto.subtle.digest('SHA-256', encoder.encode(text));
+    fileKey = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  ICAL.TimezoneService.reset();
+  for (const tz of calendar.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(tz);
   const lower = dayInZone(now, zone);
   const upper = addDays(lower, 120);
   const found = new Map();
   const exceptions = new Map();
   const masters = new Set();
   for (const component of events) {
-    const uid = component.getFirstPropertyValue('uid');
+    const uid = suppliedUid(component);
     if (!uid) continue;
     if (!component.hasProperty('recurrence-id')) {
       masters.add(uid);
@@ -185,7 +198,9 @@ export function importCalendar(text, ICAL, zone, now = Date.now()) {
   let limited = false;
   let iterations = 0;
   for (const [index, component] of events.entries()) {
-    const uid = component.getFirstPropertyValue('uid') || 'row-' + index;
+    const uid = suppliedUid(component);
+    // Keep synthetic keys outside the namespace of publisher-supplied UIDs.
+    const seriesKey = uid ? 'import:' + uid : 'unidentified:' + fileKey + ':' + index;
     if (component.hasProperty('recurrence-id') && masters.has(uid)) continue;
     try {
       const item = new ICAL.Event(component, { exceptions: component.hasProperty('recurrence-id') ? [] : exceptions.get(uid) || [], strictExceptions: true });
@@ -194,7 +209,7 @@ export function importCalendar(text, ICAL, zone, now = Date.now()) {
         continue;
       }
       if (!item.isRecurring()) {
-        const row = eventRow(item, item.startDate, item.endDate, zone, uid);
+        const row = eventRow(item, item.startDate, item.endDate, zone, seriesKey);
         if (row) found.set(row.id, row);
         else skipped++;
         continue;
@@ -209,7 +224,7 @@ export function importCalendar(text, ICAL, zone, now = Date.now()) {
         if (roughDay > lastIterationDay) break;
         if (roughDay < firstIterationDay) continue;
         const resolved = item.getOccurrenceDetails(occurrence);
-        const row = eventRow(resolved.item, resolved.startDate, resolved.endDate, zone, uid);
+        const row = eventRow(resolved.item, resolved.startDate, resolved.endDate, zone, seriesKey);
         if (row && row.day >= lower && row.day <= upper) found.set(row.id, row);
       }
       if (count === 12000 || iterations === 24000) limited = true;
@@ -219,7 +234,7 @@ export function importCalendar(text, ICAL, zone, now = Date.now()) {
       skipped++;
     }
   }
-  return { events: [...found.values()], skipped, limited };
+  return { events: [...found.values()], skipped, limited, missingUid };
 }
 
 function escapeICSText(text) {

@@ -332,27 +332,29 @@ async function openCalendars(files) {
     let count = 0;
     let skipped = 0;
     let limited = false;
+    let missingUid = false;
     for (const file of [...files].slice(0, 8)) {
       if (file.size > 2_000_000) {
         notes.push(file.name + ' exceeds 2 MB.');
         continue;
       }
       try {
-        const data = importCalendar(await file.text(), ICAL, zone);
-        if (imports.size + data.events.length > 5000) {
+        const data = await importCalendar(await file.text(), ICAL, zone);
+        const additions = data.events.filter(event => !imports.has(event.id)).length;
+        if (imports.size + additions > 5000) {
           notes.push('The tab holds up to 5,000 imported events. Clear imports or choose a smaller file.');
           break;
         }
-        for (const event of data.events) {
-          if (!imports.has(event.id)) count++;
-          imports.set(event.id, event);
-        }
+        for (const event of data.events) imports.set(event.id, event);
+        count += additions;
+        missingUid ||= data.missingUid > 0;
         skipped += data.skipped;
         limited ||= data.limited;
       } catch (error) {
         notes.push(file.name + ': ' + error.message);
       }
     }
+    if (missingUid) notes.push('Some events have no calendar ID. We keep them separate across different files, so edited copies may show duplicates.');
     if (files.length > 8) notes.push('Only the first eight files were read.');
     if (limited) notes.push('Some recurring series reached the expansion limit.');
     if (skipped) notes.push(skipped + ' invalid or unsupported entries skipped.');

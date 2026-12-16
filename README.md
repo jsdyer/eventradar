@@ -64,6 +64,8 @@ On November 19, 2026 all 37 listed city feeds returned nonempty event data with 
 
 Import an .ics file to search events locally. Plans and imports stay in memory until you reload or leave. Download a selection as a portable .ics file. The app handles date-only entries, UTC and local dates, registered VTIMEZONE definitions, and common recurrence rules inside a bounded window. Unresolved floating times use the selected fallback zone. Calendar notices for Langley and Vancouver may require checking against the registration confirmation around timezone rule changes.
 
+Imported events with a calendar UID are matched by UID and start time. For an event without a UID, Event Radar assigns a separate identifier using a local SHA-256 hash of the file text, its position in that file and its start time. This keeps simultaneous events from different calendars separate. Reopening identical content does not add duplicates. If you import an edited copy, events without IDs may appear twice. Use **Clear imports** before opening a replacement to remove previously imported events and their plan selections.
+
 Builds pull the pinned [ical.js](https://github.com/kewisch/ical.js/tree/v2.2.1) parser from npm, verify SHA-512, and deliver it from the same origin under MPL 2.0.
 
 ```sh

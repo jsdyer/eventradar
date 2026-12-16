@@ -11,6 +11,41 @@ SLUG='eventradar'
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
 
+def check_calendar_identity(page):
+    # Two exports with the same filename and first-row start, plus a real UID
+    # that used to collide with the generated placeholder for a missing UID.
+    def calendar(title, uid=None):
+        lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Fixture//EN', 'BEGIN:VEVENT']
+        if uid:
+            lines.append('UID:' + uid)
+        lines.extend(['SUMMARY:' + title, 'DTSTART:20260301T190000Z', 'DTEND:20260301T200000Z',
+                      'END:VEVENT', 'END:VCALENDAR', ''])
+        return dict(name='events.ics', mimeType='text/calendar', buffer='\r\n'.join(lines).encode())
+
+    files = [calendar('Reading Club'), calendar('Holiday Concert'), calendar('Piano recital', 'row-0')]
+    picker = page.locator('#ical')
+    picker.set_input_files(files)
+    expect(page.locator('#import-status')).to_contain_text('3 new events opened')
+    expect(page.locator('#import-status')).to_contain_text('no calendar ID')
+    expect(page.locator('#events article')).to_have_count(3)
+    for name in ('Reading Club', 'Holiday Concert', 'Piano recital'):
+        page.get_by_role('button', name='Add ' + name + ' to plans', exact=True).click()
+    expect(page.locator('#plan-list li')).to_have_count(3)
+    with page.expect_download() as download:
+        page.locator('#download').click()
+    # Calendar UIDs can wrap at 75 octets.
+    exported = download.value.path().read_text().replace('\n ', '')
+    ids = re.findall(r'^UID:(.+)$', exported, re.M)
+    assert len(ids) == len(set(ids)) == 3
+    assert any(uid.startswith('import%3Arow-0%3A') for uid in ids)
+    picker.set_input_files([dict(files[0], name='renamed.ics'), files[1], files[2]])
+    expect(page.locator('#import-status')).to_contain_text('0 new events opened')
+    expect(page.locator('#events article')).to_have_count(3)
+    page.locator('#clear-imports').click()
+    expect(page.locator('#events article')).to_have_count(0)
+    expect(page.locator('#plan-list li')).to_have_count(0)
+
+
 def main():
     with tempfile.TemporaryDirectory() as temporary:
         shutil.copytree(ROOT/'dist',Path(temporary)/SLUG)
@@ -95,6 +130,7 @@ def main():
                 expect(page.locator('#filters')).to_be_hidden()
                 expect(page.locator('#week')).to_be_hidden()
                 expect(page.locator('#events a[href="https://www.tol.ca/arts-culture/events"]')).to_be_visible()
+                check_calendar_identity(page)
                 assert not errors,errors
                 assert not failed,failed
                 browser.close()
