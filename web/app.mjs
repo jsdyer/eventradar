@@ -1,4 +1,4 @@
-import { addDays, calendarFile, dayInZone, importCalendar, normalizeFeed, regions } from './model.mjs';
+import { addDays, calendarFile, dayInZone, importCalendar, normalizeFeed, regions, localSlot, weekendWindow, hasEndedOrCancelled } from './model.mjs?v=festival';
 
 import { provinces } from './regions.mjs';
 
@@ -9,6 +9,9 @@ const when = get('when');
 const query = get('event-query');
 const category = get('category');
 const refresh = get('refresh');
+const startSlot = get('start-slot');
+const hideEnded = get('hide-ended');
+const dateInput = get('single-date');
 const cityPicker = get('region');
 const importStatus = get('import-status');
 const plan = new Map();
@@ -75,6 +78,7 @@ function timeText(event) {
 
 function planButton(event, control) {
   const selected = plan.has(event.id);
+  control.setAttribute('aria-pressed', String(selected));
   control.textContent = selected ? 'Remove' : 'Add to plans';
   control.setAttribute('aria-label', (selected ? 'Remove ' : 'Add ') + event.title + (selected ? ' from plans' : ' to plans'));
 }
@@ -120,6 +124,8 @@ function compare(a, b) {
 function renderPlan() {
   const events = [...plan.values()].sort(compare);
   get('download').disabled = !events.length;
+  get('plan-count').textContent = events.length;
+  get('see-plan').classList.toggle('has-plans', events.length > 0);
   const list = get('plan-list');
   list.replaceChildren(...events.map(event => {
     const row = element('li', readableDate.format(parseDay(event.day)) + ' · ' + event.title + ' · ' + timeText(event));
@@ -142,16 +148,19 @@ function filterEvents(events, allDates = false) {
   const now = Date.now();
   const dates = new Map();
   return events.filter(event => {
+    if (hideEnded.checked && hasEndedOrCancelled(event, now)) return false;
     const zone = regionZone || event.zone;
     if (!dates.has(zone)) {
       const base = dayInZone(now, zone);
-      dates.set(zone, { base, last: allDates || when.value === 'all' ? null : addDays(base, Number(when.value) - 1) });
+      const range = allDates ? 'all' : when.value;
+      dates.set(zone, range === 'weekend' ? weekendWindow(base) :
+        { base, last: range === 'all' ? null : addDays(base, Number(range) - 1) });
     }
     const { base, last } = dates.get(zone);
     const matchesDate = (region === 'imported' && when.value === 'all' || (event.lastDay || event.day) >= base) && (!last || event.day <= last);
     const searchable = [event.title, event.venue, event.category, ...event.tags].join(' ').toLowerCase();
     const finished = regions[region]?.publisher && event.end != null && event.end <= now;
-    return matchesDate && !finished && (!selectedCategory || selectedCategory === event.category) && terms.every(term => searchable.includes(term));
+    return matchesDate && !finished && (!startSlot.value || localSlot(event) === startSlot.value) && (!selectedCategory || selectedCategory === event.category) && terms.every(term => searchable.includes(term));
   }).sort(compare);
 }
 
@@ -175,13 +184,12 @@ function drawWeek(events) {
   get('week-title').textContent = regions[region].name + ' · next seven days';
   get('week-data').href = regions[region].url;
   get('week').hidden = false;
+  dateInput.min = today;
+  dateInput.value = selectedDay;
   get('clear-day').hidden = !selectedDay;
   holder.replaceChildren(...days.map((day, i) => {
     const control = button('', () => {
-      if (!selectedDay) previousRange = when.value;
-      selectedDay = selectedDay === day ? '' : day;
-      pageLimit = 25;
-      render();
+      selectDay(selectedDay === day ? '' : day);
       holder.children[i].focus({preventScroll:true});
     }, 'day');
     const date = new Date(parseDay(day));
@@ -202,16 +210,27 @@ function drawWeek(events) {
   }));
 }
 
-get('clear-day').addEventListener('click', () => {
-  selectedDay = '';
+function selectDay(day) {
+  if (day && !selectedDay) previousRange = when.value;
+  selectedDay = day;
   pageLimit = 25;
   render();
+}
+
+dateInput.addEventListener('change', () => {
+  if (dateInput.reportValidity()) selectDay(dateInput.value);
+});
+
+get('clear-day').addEventListener('click', () => {
+  selectDay('');
   get('days').firstElementChild?.focus();
 });
 
 function render() {
   results.replaceChildren();
   get('paging').hidden = true;
+  get('see-events').hidden = true;
+  get('count').textContent = '';
   get('week').hidden = true;
   if (region === 'langley') {
     setStatus('Langley has separate calendars. Open one below or import a calendar file to plan your visit.');
@@ -228,8 +247,20 @@ function render() {
   const municipal = regions[region]?.publisher;
   const directory = regions[region]?.directory || (regions[region]?.url ? new URL(regions[region].url).origin : null);
   if (region !== 'imported' && !source?.data) {
-    if (source?.error) setStatus('These listings are unavailable. Try again or open the publisher’s directory.', true, link('Open source directory ↗', directory));
-    else setStatus('Opening the ' + regions[region].name + ' event feed…');
+    if (source?.error) {
+      setStatus('These listings are unavailable. Try again or open the publisher’s directory.', true, link('Open source directory ↗', directory));
+      const alternatives = element('aside', undefined, 'panel saved-calendars');
+      alternatives.append(element('h3', 'Explore a saved calendar'));
+      const links = element('div', undefined, 'shortcuts');
+      for (const key of ['toronto-library', 'edmonton-civic', 'whitehorse-civic']) {
+        if (key === region) continue;
+        const choice = link(regions[key].name, '?city=' + key + '#workbench');
+        choice.addEventListener('click', event => openCity(event, key));
+        links.append(choice);
+      }
+      alternatives.append(links);
+      results.append(alternatives);
+    } else setStatus('Opening the ' + regions[region].name + ' event feed…');
     return;
   }
   const list = region === 'imported' ? [...imports.values()] : source.data.events;
@@ -247,8 +278,16 @@ function render() {
   }
   const matches = selectedDay ? local.filter(event => covers(event, selectedDay)) : filterEvents(list);
   const noun = matches.length === 1 ? ' event' : ' events';
+  get('count').textContent = matches.length + noun;
+  get('see-events').textContent = matches.length ? 'See ' + matches.length + noun + ' ↓' : 'No matches';
+  get('see-events').hidden = !matches.length;
   let note = matches.length ? matches.length + noun + ' match.' : 'No events match these filters.';
   if (selectedDay) note = readableDate.format(parseDay(selectedDay)) + ' · ' + note;
+  if (when.value === 'weekend' && regions[region]) {
+    const range = weekendWindow(dayInZone(Date.now(), regions[region].zone));
+    const label = d => readableDate.format(parseDay(d));
+    note = (range.base === range.last ? label(range.last) : label(range.base) + ' – ' + label(range.last)) + ' · ' + note;
+  }
   if (source?.data && !list.length) note = municipal ? 'The city calendar has no listed events in the saved window.' : library ? 'The saved window has no library program starts.' : 'The city feed currently lists no showtimes.';
   if (region === 'imported' && !list.length) note = 'No local events loaded. Open a calendar file below.';
   if (source?.loading) note += ' Refreshing…';
@@ -297,6 +336,8 @@ function switchRegion(key) {
   get('filters').hidden = key === 'langley';
   query.value = '';
   category.value = '';
+  startSlot.value = '';
+  hideEnded.checked = false;
   when.value = key === 'imported' ? 'all' : '14';
   pageLimit = 25;
   cityPicker.value = key;
@@ -316,7 +357,7 @@ function switchRegion(key) {
   refresh.textContent = regions[key]?.publisher ? 'Reload city snapshot' : key === 'toronto-library' ? 'Reload library snapshot' : 'Refresh live listings';
   get('view-heading').textContent = key === 'imported' ? 'My imported calendars' : regions[key].name + ' events';
   const supportFilters = key !== 'langley';
-  for (const control of [query, when, category]) control.disabled = !supportFilters;
+  for (const control of [query, when, category, startSlot, hideEnded]) control.disabled = !supportFilters;
   render();
   loadFeed(key);
 }
@@ -398,7 +439,16 @@ cityPicker.addEventListener('change', () => {
   if (city) get('zone').value = city.zone;
   switchRegion(cityPicker.value);
 });
-for (const control of [query, category, when]) control.addEventListener('input', () => {
+get('reset-filters').addEventListener('click', () => {
+  query.value = '';
+  category.value = '';
+  startSlot.value = '';
+  hideEnded.checked = false;
+  when.value = region === 'imported' ? 'all' : '14';
+  selectDay('');
+  query.focus({preventScroll:true});
+});
+for (const control of [query, category, when, startSlot, hideEnded]) control.addEventListener('input', () => {
   if (control === when) selectedDay = '';
   pageLimit = 25;
   render();

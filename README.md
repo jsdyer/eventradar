@@ -10,6 +10,14 @@ Browse upcoming events in 37 Canadian cities across all ten provinces and three 
 
 Data: Has Things (hasthings.com), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The browser requests only the selected city's JSON feed. Feed timestamps, window length and truncation come from the response. The default feeds can end early when 1,000 showtimes are reached. Counts and available dates vary by city. [Feed limits and licence](https://halifax.hasthings.com/feeds). Feed listing metadata and any exported selection retain source attribution. Weather and artwork are omitted. Langley coverage consists of linked venue pages and calendar files you provide. No automated retrieval is performed from the linked venue calendars.
 
+## Plan a day out
+
+Choose **This weekend** for the upcoming Saturday and Sunday. On Sunday it shows only Sunday. Dates use the event’s own timezone. **Local start** filters by time of day, including a 5 pm and later option. Multi-day, all-day and unknown-time entries appear under **No set time**. The optional **Hide ended and cancelled events** filter uses an explicit cancellation or end status or a recorded end time that has passed. An earlier start alone does not establish that the event is over.
+
+Use **Pick a date** to search beyond the seven bars, within the dates a publisher supplies. **Clear day** restores your previous range. The seven bars reflect the start-time filter as well as the search and category. **Reset filters** keeps your calendar and plans. Use the **My plans** count on the listing strip to reach the calendar download at any time.
+
+When a city feed cannot load, retry the current selection, open its directory or choose a saved calendar from the other cities. Switching calendars within the tab keeps your plans.
+
 ## Whitehorse and Edmonton municipal calendars
 
 The [Whitehorse municipal calendar](https://coolcode.ca/eventradar/results/whitehorse-municipal-events/) and [Edmonton municipal calendar](https://coolcode.ca/eventradar/results/edmonton-municipal-events/) include municipal listings overlapping the next 60 local dates. The browser hides expired listings and keeps multi-day listings through the last published date. Each listed range is one entry. Prices, registration and daily opening hours come from the organizer.

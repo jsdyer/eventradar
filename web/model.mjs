@@ -22,6 +22,30 @@ export function addDays(isoDay, days) {
   return new Date(Date.parse(isoDay + 'T00:00:00Z') + days * DAY_MS).toISOString().slice(0, 10);
 }
 
+// Use local dates, so Sunday on one coast can still be Saturday on the other.
+export function weekendWindow(today) {
+  const day = new Date(today + 'T00:00:00Z').getUTCDay();
+  const sunday = addDays(today, (7 - day) % 7);
+  return { base: day === 0 ? today : addDays(sunday, -1), last: sunday };
+}
+
+const hours = new Map();
+export function localSlot(event) {
+  if (event.start == null || event.allDay || event.lastDay > event.day) return 'untimed';
+  if (!hours.has(event.zone)) {
+    hours.set(event.zone, new Intl.DateTimeFormat('en-CA', {
+      timeZone: event.zone, hour: '2-digit', hourCycle: 'h23',
+    }));
+  }
+  const hour = Number(hours.get(event.zone).format(event.start));
+  return hour < 12 ? 'am' : hour < 17 ? 'pm' : 'evening';
+}
+
+export function hasEndedOrCancelled(event, now) {
+  return ['cancelled','canceled','ended'].includes(event.status)
+    || (Number.isFinite(event.end) && event.end <= now);
+}
+
 function safeLink(value) {
   try {
     const url = new URL(value);
